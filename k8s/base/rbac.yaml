@@ -1,0 +1,50 @@
+# rbac.yaml
+# Role-Based Access Control — least-privilege service account for the app.
+# The app gets only the permissions it actually needs, nothing more.
+#
+# This demonstrates understanding of K8s security posture —
+# a common interview and job description requirement.
+
+---
+# Dedicated ServiceAccount — never use the default SA
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: platform-demo-sa
+  namespace: platform-demo
+  labels:
+    app: k8s-platform-demo
+automountServiceAccountToken: false  # Don't auto-mount — only mount if needed
+
+---
+# Role — defines what actions are allowed, scoped to this namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: platform-demo-role
+  namespace: platform-demo
+rules:
+  # App only needs to read its own ConfigMaps
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list"]
+  # Read-only access to pods (for health check tooling)
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+
+---
+# RoleBinding — attaches the Role to the ServiceAccount
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: platform-demo-rolebinding
+  namespace: platform-demo
+subjects:
+  - kind: ServiceAccount
+    name: platform-demo-sa
+    namespace: platform-demo
+roleRef:
+  kind: Role
+  name: platform-demo-role
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,9 @@
+# namespace.yaml
+# Isolates all project resources in their own namespace — K8s best practice
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-demo
+  labels:
+    app: k8s-platform-demo
+    managed-by: kubectl

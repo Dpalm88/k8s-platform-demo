@@ -1,0 +1,124 @@
+# deployment.yaml
+# The core workload manifest. Demonstrates:
+#   - Rolling update strategy (zero-downtime deploys)
+#   - Liveness and readiness probes
+#   - Resource requests and limits
+#   - ConfigMap and Secret injection
+#   - Non-root security context
+#   - Pod anti-affinity (spread pods across nodes)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-demo
+  namespace: platform-demo
+  labels:
+    app: k8s-platform-demo
+    version: "1.0.0"
+spec:
+  replicas: 3
+  # Rolling update: always keep at least 2 pods running during deploy
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: k8s-platform-demo
+  template:
+    metadata:
+      labels:
+        app: k8s-platform-demo
+        version: "1.0.0"
+    spec:
+      # Security: don't run as root
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+
+      # Spread pods across different nodes for HA
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - k8s-platform-demo
+                topologyKey: kubernetes.io/hostname
+
+      containers:
+        - name: platform-demo
+          image: your-dockerhub-username/k8s-platform-demo:1.0.0
+          ports:
+            - containerPort: 5000
+              name: http
+
+          # Inject ConfigMap values as environment variables
+          envFrom:
+            - configMapRef:
+                name: platform-demo-config
+
+          # Inject Secret values as environment variables
+          env:
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: platform-demo-secret
+                  key: SECRET_KEY
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: platform-demo-secret
+                  key: DB_PASSWORD
+
+          # Resource requests: what the scheduler reserves
+          # Resource limits: hard ceiling — OOMKilled if exceeded
+          resources:
+            requests:
+              cpu: "100m"       # 0.1 CPU core
+              memory: "128Mi"
+            limits:
+              cpu: "250m"       # 0.25 CPU core
+              memory: "256Mi"
+
+          # Liveness probe: restart container if this fails
+          # Checks: is the app still running and responsive?
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            failureThreshold: 3
+
+          # Readiness probe: remove from Service if this fails
+          # Checks: is the app ready to accept traffic?
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+
+          # Security: lock down container capabilities
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+          # Writable temp dir (needed since root filesystem is read-only)
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+
+      volumes:
+        - name: tmp
+          emptyDir: {}

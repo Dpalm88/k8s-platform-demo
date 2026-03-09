@@ -1,0 +1,21 @@
+# service.yaml
+# Exposes the deployment internally within the cluster.
+# ClusterIP is the secure default — only reachable inside the cluster.
+# Traffic is load-balanced across all healthy pods (those passing readiness probes).
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-demo-service
+  namespace: platform-demo
+  labels:
+    app: k8s-platform-demo
+spec:
+  type: ClusterIP
+  # Selector must match pod labels in deployment.yaml
+  selector:
+    app: k8s-platform-demo
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80          # Port the Service listens on
+      targetPort: 5000  # Port the container listens on

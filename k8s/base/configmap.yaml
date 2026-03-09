@@ -1,0 +1,15 @@
+# configmap.yaml
+# Injects non-sensitive configuration into the app via environment variables.
+# This is the Kubernetes way of externalizing config (12-Factor App principle).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-demo-config
+  namespace: platform-demo
+  labels:
+    app: k8s-platform-demo
+data:
+  APP_ENV: "production"
+  APP_VERSION: "1.0.0"
+  DB_HOST: "postgres-service.platform-demo.svc.cluster.local"
+  LOG_LEVEL: "INFO"

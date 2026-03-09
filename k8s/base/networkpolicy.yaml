@@ -1,0 +1,58 @@
+# networkpolicy.yaml
+# Implements zero-trust network segmentation.
+# Default deny-all, then explicitly allow only what's needed.
+#
+# This is a key SRE/security skill — demonstrates understanding of
+# Kubernetes network security beyond just "it's running."
+
+---
+# Step 1: Deny all ingress and egress by default for this namespace
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: platform-demo
+spec:
+  podSelector: {}  # Applies to ALL pods in namespace
+  policyTypes:
+    - Ingress
+    - Egress
+
+---
+# Step 2: Allow ingress to the app from anywhere within the cluster
+# (In production, you'd restrict this to your ingress controller namespace)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-ingress
+  namespace: platform-demo
+spec:
+  podSelector:
+    matchLabels:
+      app: k8s-platform-demo
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 5000
+
+---
+# Step 3: Allow egress from app to DNS (required for service discovery)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: platform-demo
+spec:
+  podSelector:
+    matchLabels:
+      app: k8s-platform-demo
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
